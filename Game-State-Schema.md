@@ -19,6 +19,7 @@ The full game state is synchronized to all connected clients via Colyseus automa
 | `round` | number | Current round number |
 | `roomCode` | string | Room code for private rooms |
 | `isPrivate` | boolean | Whether the room is private |
+| `autoStartOnReady` | boolean | Auto-start game when all players are ready (default: true) |
 | `players` | Map\<Player\> | All players keyed by session ID |
 | `dieDeck` | Card[] | Remaining die cards |
 | `livingDeck` | Card[] | Remaining living cards |
