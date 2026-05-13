@@ -16,6 +16,9 @@ Configuration reference for the CarkedIt game server (Colyseus + Express).
 | Environment | `development` | `NODE_ENV` | `production` in deployment |
 | Firebase admin cert | `./firebase-service-account.json` | `FIREBASE_SERVICE_ACCOUNT_PATH` | Path to the Firebase Admin SDK service account JSON. When missing, auth-gated features are disabled. |
 | Client dir | `../../carkedit-client` | `CLIENT_DIR` | Directory served via `express.static()` — points at the `carkedit-online` (or `carkedit-client`) checkout |
+| Log level | `info` | `LOG_LEVEL` | pino base log level. See [Logging](#logging). |
+| Slow-warn threshold | `500` | `LOG_SLOW_WARN_MS` | Response time at which a request is logged at `warn`. |
+| Slow-error threshold | `2000` | `LOG_SLOW_ERROR_MS` | Response time at which a request is logged at `error`. |
 | Framework | Colyseus + Express | — | Game server framework |
 | Room type | `game` | — | Colyseus room name |
 | Max clients per room | 10 | — | Maximum players per game |
@@ -70,6 +73,48 @@ Verify:
 ```bash
 curl -s http://localhost:4501/api/carkedit/health | jq .
 ```
+
+---
+
+## Logging
+
+Every HTTP request emits one structured JSON line to stdout via [`pino-http`](https://github.com/pinojs/pino-http). pm2 captures these to `~/.pm2/logs/carkedit-api-out.log`.
+
+Example line:
+
+```json
+{"level":30,"time":1715472000000,"pid":12345,"hostname":"prod-api","req":{"id":"d1f...","method":"GET","url":"/api/carkedit/health"},"res":{"statusCode":200,"bytes":42},"responseTime":3,"msg":"request completed"}
+```
+
+Fields:
+
+- `level` — 30 info, 40 warn, 50 error
+- `req.id` — request UUID. Also returned as the `X-Request-Id` response header; inbound `X-Request-Id` headers are honoured so a load balancer can correlate
+- `responseTime` — milliseconds end-to-end
+- `bytes` — response Content-Length
+- `uid` — Firebase UID for authenticated requests (omitted for anonymous)
+- `roomCode` — only emitted on `/api/carkedit/rooms/lookup`
+- `slow` — `true` when `responseTime >= LOG_SLOW_WARN_MS`
+
+`Authorization`, `Cookie`, and `Set-Cookie` headers are redacted. Request bodies are never logged.
+
+### Useful production queries
+
+```bash
+# Pretty-print live tail
+pm2 logs carkedit-api --nostream | npx pino-pretty
+
+# Slow requests only
+pm2 logs carkedit-api --nostream | jq 'select(.slow == true)'
+
+# 5xx only
+pm2 logs carkedit-api --nostream | jq 'select(.level >= 50)'
+
+# Lookup a specific X-Request-Id (returned to the client in response headers)
+pm2 logs carkedit-api --nostream | jq 'select(.req.id == "<uuid>")'
+```
+
+Use this when correlating an Apache `AH01102 ProxyTimeout` with the responsible handler: a slow request will appear in the carkedit-api log at `level >= 40` with a matching `req.url`.
 
 ---
 
