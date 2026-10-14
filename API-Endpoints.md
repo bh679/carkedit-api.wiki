@@ -51,6 +51,44 @@ curl -s "http://localhost:4501/api/carkedit/rooms/lookup?code=DEATH" | jq .
 
 ---
 
+### POST /api/carkedit/solo/story
+
+Writes a short single-player life story with Claude Sonnet from the player's three picks and eulogy. Public (no auth); rate limited to 5 requests per 15 minutes per IP. Requires `ANTHROPIC_API_KEY` (optional `STORY_MODEL`, default `claude-sonnet-5-5`). Added in v0.04.0016.
+
+**Request body:**
+```json
+{
+  "picks": {
+    "live": { "title": "Pirate", "description": "", "answer": "" },
+    "die":  { "title": "Coconut", "description": "From above", "answer": "In Bali" },
+    "bye":  { "title": "Heaven" }
+  },
+  "eulogy": "Legend."
+}
+```
+
+| Field | Rules |
+|---|---|
+| `picks.live/die/bye.title` | required string, ≤ 120 chars |
+| `picks.*.description` | optional string, ≤ 300 |
+| `picks.*.answer` | optional string, ≤ 140 |
+| `eulogy` | optional string, ≤ 1000 |
+
+**Responses:**
+
+| Status | Body | When |
+|---|---|---|
+| `200` | `{ "story": "You lived..." }` | Story written (plain text, paragraphs separated by blank lines) |
+| `400` | `{ "error": "<field> is required" }` | Invalid body |
+| `413` | `{ "error": "Payload too large" }` | Body > 256 KB |
+| `429` | `{ "error": "Too many stories, please try again later" }` | Rate limit |
+| `502` | `{ "error": "Couldn't write your story right now" }` | Anthropic error or 20 s timeout |
+| `503` | `{ "error": "Story generation unavailable" }` | `ANTHROPIC_API_KEY` unset |
+
+Source: `src/routes/life-story.ts`, `src/services/life-story.ts`.
+
+---
+
 ## WebSocket — Colyseus Game Room
 
 All gameplay happens over WebSocket via the Colyseus `game` room. Clients connect using the Colyseus SDK.
